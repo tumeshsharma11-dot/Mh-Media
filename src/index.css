@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@utility bg-gold-gradient {
+  background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 30%, #d4af37 70%, #aa7c11 100%);
+}
+
+@utility text-gold-gradient {
+  background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 30%, #d4af37 70%, #aa7c11 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Custom typography fallback */
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+::-webkit-scrollbar-thumb {
+  background: #1c1c1e;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d4af37;
+}
+
+/* Smooth Scrolling defaults */
+html {
+  scroll-behavior: smooth;
+}

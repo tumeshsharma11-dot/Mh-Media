@@ -1,0 +1,8 @@
+{
+  "name": "MH Media Solutions",
+  "description": "Premium Digital Growth Agency specializing in website development, SEO, branding, and custom software.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
