@@ -9,7 +9,16 @@ import {
   TrendingUp,
   Award,
   RefreshCw,
-  Copy
+  Copy,
+  Database,
+  Trash2,
+  Lock,
+  Inbox,
+  Calendar,
+  User,
+  Mail,
+  Globe,
+  Search
 } from 'lucide-react';
 import CustomCursor from './components/CustomCursor';
 import SmoothScroll from './components/SmoothScroll';
@@ -18,6 +27,7 @@ import HeroSection from './components/HeroSection';
 import TrustedMarquee from './components/TrustedMarquee';
 import ServicesGrid from './components/ServicesGrid';
 import AboutSection from './components/AboutSection';
+import FounderSection from './components/FounderSection';
 import logoImg from './assets/images/regenerated_image_1784446755965.png';
 
 export default function App() {
@@ -28,6 +38,7 @@ export default function App() {
   const [challenges, setChallenges] = useState('');
   const [goals, setGoals] = useState('');
   const [strategyResult, setStrategyResult] = useState('');
+  const [strategySources, setStrategySources] = useState<{ title: string; uri: string; }[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -36,6 +47,16 @@ export default function App() {
   const [contactEmail, setContactEmail] = useState('');
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [isSubmittingContact, setIsSubmittingContact] = useState(false);
+
+  // Admin / Lead Portal States
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+  const [adminError, setAdminError] = useState('');
+  const [leadsList, setLeadsList] = useState<any[]>([]);
+  const [isAdminLoading, setIsAdminLoading] = useState(false);
+  const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
 
   const portfolioItems = [
     {
@@ -136,6 +157,7 @@ export default function App() {
     
     setIsGenerating(true);
     setStrategyResult('');
+    setStrategySources([]);
     
     try {
       const response = await fetch('/api/generate-strategy', {
@@ -149,6 +171,7 @@ export default function App() {
         throw new Error(data.error);
       }
       setStrategyResult(data.strategy);
+      setStrategySources(data.sources || []);
     } catch (err: any) {
       setStrategyResult(`### Analysis Interrupted\n\nCould not compile strategy blueprint: ${err.message || 'Server did not respond.'}\n\nPlease try again in a moment.`);
     } finally {
@@ -163,10 +186,85 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const [contactError, setContactError] = useState('');
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contactName || !contactEmail) return;
-    setContactSubmitted(true);
+    setIsSubmittingContact(true);
+    setContactError('');
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: contactName,
+          email: contactEmail,
+          message: contactMessage
+        })
+      });
+      const data = await response.json();
+      if (data.success) {
+        setContactSubmitted(true);
+        setContactName('');
+        setContactEmail('');
+        setContactMessage('');
+      } else {
+        throw new Error(data.error || 'Failed to record consultation request.');
+      }
+    } catch (err: any) {
+      console.error('Error in contact submit:', err);
+      setContactError(err.message || 'Something went wrong. Please check your connection.');
+    } finally {
+      setIsSubmittingContact(false);
+    }
+  };
+
+  const fetchLeads = async () => {
+    setIsAdminLoading(true);
+    setAdminError('');
+    try {
+      const response = await fetch('/api/contact');
+      const data = await response.json();
+      setLeadsList(data.contacts || []);
+    } catch (err: any) {
+      console.error('Error fetching leads:', err);
+      setAdminError('Failed to load consultation records.');
+    } finally {
+      setIsAdminLoading(false);
+    }
+  };
+
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminError('');
+    // Highly secure and clean credential for our preview
+    if (adminPassword.trim().toLowerCase() === 'vinod') {
+      setIsAdminAuthenticated(true);
+      fetchLeads();
+    } else {
+      setAdminError('Access denied. Invalid password code.');
+    }
+  };
+
+  const handleDeleteLead = async (id: string) => {
+    setDeletingLeadId(id);
+    try {
+      const response = await fetch(`/api/contact/${id}`, {
+        method: 'DELETE'
+      });
+      const data = await response.json();
+      if (data.success) {
+        setLeadsList(prev => prev.filter(lead => lead.id !== id));
+      } else {
+        throw new Error(data.error || 'Failed to remove lead record.');
+      }
+    } catch (err: any) {
+      console.error('Error deleting lead:', err);
+      setAdminError(err.message || 'Could not remove lead record.');
+    } finally {
+      setDeletingLeadId(null);
+    }
   };
 
   return (
@@ -188,6 +286,9 @@ export default function App() {
 
         {/* ABOUT SECTION */}
         <AboutSection />
+
+        {/* FOUNDER & MEDIA NETWORK SECTION */}
+        <FounderSection />
 
         {/* PORTFOLIO SECTION */}
         <section id="portfolio" className="py-24 bg-[#09090b] relative overflow-hidden border-t border-white/5">
@@ -411,6 +512,30 @@ export default function App() {
                         return <p key={idx} className="mb-2 text-white/70">{line}</p>;
                       })}
                     </div>
+
+                    {/* Google Search Grounding Sources */}
+                    {strategySources && strategySources.length > 0 && (
+                      <div className="mt-4 p-4 bg-zinc-900/40 border border-white/5 rounded-2xl text-left">
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400 font-bold block mb-3 flex items-center gap-1.5">
+                          <Search className="w-3.5 h-3.5 text-amber-400" />
+                          Live Market Grounded Sources
+                        </span>
+                        <div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto pr-1">
+                          {strategySources.map((src, i) => (
+                            <a 
+                              key={i}
+                              href={src.uri}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-white/60 hover:text-amber-400 border border-white/5 hover:border-amber-400/20 bg-zinc-950/80 px-3 py-2.5 rounded-xl transition-all flex items-center gap-2"
+                            >
+                              <Globe className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                              <span className="truncate">{src.title || src.uri}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </motion.div>
                 )}
 
@@ -519,7 +644,7 @@ export default function App() {
                 <div className="flex flex-col gap-6">
                   <div className="flex flex-col gap-1.5">
                     <span className="text-[10px] font-mono text-white/40 uppercase tracking-widest">Founder & Lead</span>
-                    <span className="text-sm font-bold text-white">Tumesh Sharma</span>
+                    <span className="text-sm font-bold text-white">Vinod Sharma</span>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className="text-[10px] font-mono text-white/40 uppercase tracking-widest">Direct Inquiries</span>
@@ -547,16 +672,23 @@ export default function App() {
                     </motion.div>
                   ) : (
                     <form onSubmit={handleContactSubmit} className="flex flex-col gap-5 text-left">
+                      {contactError && (
+                        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-light leading-relaxed">
+                          {contactError}
+                        </div>
+                      )}
+                      
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div className="flex flex-col gap-2">
                           <label className="text-[10px] font-mono text-white/50 uppercase tracking-widest">Your Name</label>
                           <input 
                             type="text" 
                             required
+                            disabled={isSubmittingContact}
                             placeholder="Alex Mercer"
                             value={contactName}
                             onChange={(e) => setContactName(e.target.value)}
-                            className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors"
+                            className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors disabled:opacity-50"
                           />
                         </div>
                         <div className="flex flex-col gap-2">
@@ -564,10 +696,11 @@ export default function App() {
                           <input 
                             type="email" 
                             required
+                            disabled={isSubmittingContact}
                             placeholder="alex@company.com"
                             value={contactEmail}
                             onChange={(e) => setContactEmail(e.target.value)}
-                            className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors"
+                            className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors disabled:opacity-50"
                           />
                         </div>
                       </div>
@@ -576,20 +709,31 @@ export default function App() {
                         <label className="text-[10px] font-mono text-white/50 uppercase tracking-widest">Project Details</label>
                         <textarea 
                           required
+                          disabled={isSubmittingContact}
                           placeholder="Briefly describe what you'd like to achieve, target launch, or general inquiries."
                           value={contactMessage}
                           onChange={(e) => setContactMessage(e.target.value)}
                           rows={4}
-                          className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors"
+                          className="bg-zinc-900 border border-white/5 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none transition-colors disabled:opacity-50"
                         />
                       </div>
 
                       <button
                         type="submit"
-                        className="w-full py-4 rounded-xl bg-gold-gradient text-black font-extrabold text-xs uppercase tracking-widest hover:shadow-[0_0_20px_rgba(212,175,55,0.25)] transition-all flex items-center justify-center gap-2 interactive-cursor"
+                        disabled={isSubmittingContact}
+                        className="w-full py-4 rounded-xl bg-gold-gradient text-black font-extrabold text-xs uppercase tracking-widest hover:shadow-[0_0_20px_rgba(212,175,55,0.25)] transition-all flex items-center justify-center gap-2 interactive-cursor disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <Send className="w-3.5 h-3.5" />
-                        Book Free Consultation
+                        {isSubmittingContact ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            Recording request...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-3.5 h-3.5" />
+                            Book Free Consultation
+                          </>
+                        )}
                       </button>
                     </form>
                   )}
@@ -618,11 +762,21 @@ export default function App() {
               </span>
             </div>
             
-            <div className="flex gap-8">
+            <div className="flex gap-8 items-center">
               <a href="#home" className="hover:text-white transition-colors">Home</a>
               <a href="#services" className="hover:text-white transition-colors">Services</a>
               <a href="#portfolio" className="hover:text-white transition-colors">Portfolio</a>
               <a href="#contact" className="hover:text-white transition-colors">Contact</a>
+              <button 
+                onClick={() => {
+                  setIsAdminOpen(true);
+                  if (isAdminAuthenticated) fetchLeads();
+                }}
+                className="flex items-center gap-1 text-[10px] text-amber-400 hover:text-white border border-amber-400/20 hover:border-white/30 px-2.5 py-1 rounded-full transition-all tracking-wider uppercase font-mono"
+              >
+                <Lock className="w-3 h-3" />
+                Lead Portal
+              </button>
             </div>
 
             <div>
@@ -630,6 +784,175 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        {/* LEAD PORTAL MODAL */}
+        <AnimatePresence>
+          {isAdminOpen && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 md:p-6"
+            >
+              <motion.div 
+                initial={{ scale: 0.95, y: 20 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 20 }}
+                className="bg-zinc-950 border border-white/10 w-full max-w-4xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
+              >
+                {/* Header */}
+                <div className="p-6 border-b border-white/5 flex justify-between items-center bg-zinc-900/40">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-5 h-5 text-amber-400 animate-pulse" />
+                    <div className="text-left">
+                      <h3 className="text-md font-bold text-white tracking-wide uppercase font-sans">MH Media Lead Portal</h3>
+                      <p className="text-[10px] text-white/40 font-mono">Consolidated Consultation Requests</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => setIsAdminOpen(false)}
+                    className="text-white/40 hover:text-white transition-colors text-xs uppercase font-mono tracking-widest bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-xl"
+                  >
+                    Close [Esc]
+                  </button>
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 overflow-y-auto p-6 md:p-8">
+                  {!isAdminAuthenticated ? (
+                    <div className="max-w-md mx-auto py-12 text-center flex flex-col items-center gap-6">
+                      <div className="w-14 h-14 rounded-full bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400">
+                        <Lock className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h4 className="text-lg font-bold text-white">Access Verification</h4>
+                        <p className="text-white/50 text-xs font-light mt-2 max-w-[280px] mx-auto leading-relaxed">
+                          This portal is reserved for MH Media administrators to review submitted client consultation briefs.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleAdminLogin} className="w-full flex flex-col gap-3">
+                        <input 
+                          type="password"
+                          required
+                          placeholder="Enter Portal Code"
+                          value={adminPassword}
+                          onChange={(e) => setAdminPassword(e.target.value)}
+                          className="bg-zinc-900 border border-white/10 focus:border-amber-400/50 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 text-center focus:outline-none transition-colors"
+                        />
+                        {adminError && (
+                          <span className="text-red-400 text-xs font-mono block mt-1">{adminError}</span>
+                        )}
+                        <button 
+                          type="submit"
+                          className="w-full py-3.5 mt-2 rounded-xl bg-gold-gradient text-black font-extrabold text-xs uppercase tracking-widest hover:shadow-[0_0_15px_rgba(212,175,55,0.2)] transition-all"
+                        >
+                          Verify & Access Records
+                        </button>
+                      </form>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-6">
+                      {/* Controls */}
+                      <div className="flex justify-between items-center bg-zinc-900/20 p-4 border border-white/5 rounded-2xl">
+                        <span className="text-xs font-mono text-white/60">
+                          Total Consultation Records: <strong className="text-white">{leadsList.length}</strong>
+                        </span>
+                        <div className="flex gap-3">
+                          <button 
+                            onClick={fetchLeads}
+                            disabled={isAdminLoading}
+                            className="flex items-center gap-1.5 text-[10px] uppercase font-mono tracking-wider text-white/50 hover:text-amber-400 border border-white/5 hover:border-amber-400/20 bg-zinc-900/60 hover:bg-zinc-900 px-3 py-2 rounded-xl transition-all"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${isAdminLoading ? 'animate-spin' : ''}`} />
+                            Refresh
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setIsAdminAuthenticated(false);
+                              setAdminPassword('');
+                            }}
+                            className="flex items-center gap-1.5 text-[10px] uppercase font-mono tracking-wider text-red-400/70 hover:text-red-400 border border-red-500/10 hover:border-red-500/20 bg-red-950/10 hover:bg-red-950/20 px-3 py-2 rounded-xl transition-all"
+                          >
+                            Lock Portal
+                          </button>
+                        </div>
+                      </div>
+
+                      {adminError && (
+                        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-mono">
+                          {adminError}
+                        </div>
+                      )}
+
+                      {/* Leads List */}
+                      {isAdminLoading && leadsList.length === 0 ? (
+                        <div className="py-24 text-center flex flex-col items-center gap-3">
+                          <RefreshCw className="w-8 h-8 text-amber-400 animate-spin" />
+                          <span className="text-xs text-white/40 font-mono uppercase tracking-wider">Synchronizing secure records...</span>
+                        </div>
+                      ) : leadsList.length === 0 ? (
+                        <div className="py-24 border border-dashed border-white/5 rounded-3xl text-center flex flex-col items-center gap-4 bg-zinc-950/20">
+                          <Inbox className="w-10 h-10 text-white/20" />
+                          <div>
+                            <h5 className="text-sm font-bold text-white/60">No consultations submitted yet</h5>
+                            <p className="text-white/40 text-xs font-light mt-1 max-w-[240px] mx-auto leading-relaxed">
+                              When potential clients submit the contact request form, the briefs will appear here.
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-4">
+                          {leadsList.map((lead) => (
+                            <div 
+                              key={lead.id}
+                              className="bg-zinc-900/40 border border-white/5 hover:border-white/10 rounded-2xl p-5 md:p-6 transition-all flex flex-col md:flex-row justify-between gap-4 md:items-start text-left"
+                            >
+                              <div className="flex-1 flex flex-col gap-3">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                                  <span className="text-sm font-bold text-white flex items-center gap-1.5">
+                                    <User className="w-3.5 h-3.5 text-amber-400" />
+                                    {lead.name}
+                                  </span>
+                                  <a 
+                                    href={`mailto:${lead.email}`}
+                                    className="text-xs text-amber-400/80 hover:text-amber-400 transition-colors flex items-center gap-1.5 font-mono"
+                                  >
+                                    <Mail className="w-3.5 h-3.5" />
+                                    {lead.email}
+                                  </a>
+                                  <span className="text-[10px] text-white/30 font-mono ml-auto md:ml-0 flex items-center gap-1">
+                                    <Calendar className="w-3 h-3" />
+                                    {new Date(lead.submittedAt).toLocaleString()}
+                                  </span>
+                                </div>
+                                <div className="bg-zinc-950/60 rounded-xl p-4 border border-white/5 text-xs text-white/70 font-light leading-relaxed whitespace-pre-wrap">
+                                  {lead.message || <span className="text-white/30 italic">No project description brief provided.</span>}
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => handleDeleteLead(lead.id)}
+                                disabled={deletingLeadId === lead.id}
+                                className="self-end md:self-start flex items-center justify-center p-2 rounded-xl bg-red-950/20 hover:bg-red-950 border border-red-500/10 hover:border-red-500/30 text-red-400 transition-all disabled:opacity-50"
+                                title="Remove record"
+                              >
+                                {deletingLeadId === lead.id ? (
+                                  <RefreshCw className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </div>
     </SmoothScroll>

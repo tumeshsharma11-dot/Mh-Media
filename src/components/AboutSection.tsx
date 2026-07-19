@@ -35,11 +35,8 @@ export default function AboutSection() {
           <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-6 leading-tight">
             Engineering Prestige Backed by <span className="text-gold-gradient">Premium Experience.</span>
           </h2>
-          <p className="text-white/70 text-base font-light leading-relaxed mb-6">
+          <p className="text-white/70 text-base font-light leading-relaxed mb-8">
             At MH Media Solutions, we reject the ordinary. We believe that a company's website is the single most important asset in establishing absolute industry authority and premium market placement.
-          </p>
-          <p className="text-white/65 text-sm font-light leading-relaxed mb-8">
-            Our team comprises elite designers, software developers, and SEO masterminds. By combining exquisite visual art with extreme speed and modern AI integrations, we build high-converting digital vehicles that scale revenue and client engagement.
           </p>
           <a
             href="#contact"
